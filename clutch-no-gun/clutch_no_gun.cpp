@@ -1,8 +1,10 @@
-// Clutch No Gun: a Kerosene addon. While you drive in Kerosene's Manual transmission, the game can't pull out a gun,
-// aim, shoot or open the weapon wheel from the driver's seat, so L1 (Kerosene's controller clutch) only works the clutch.
+// Clutch No Gun: a Kerosene addon. While you drive in Kerosene's Manual transmission with the controller clutch on L1,
+// the game can't pull out a gun, aim, shoot or open the weapon wheel from the driver's seat, so L1 only works the clutch.
+// The trade-off: you can't use your gun from the driver's seat in that mode.
 //
-// - Only as the driver, only in Manual. Automatic, passengers and on foot: nothing changes.
-// - It follows Kerosene by itself: it reads Kerosene's own drivetrain.ini (trans_mode, saved whenever you switch Manual /
+// - Only as the driver, only in Manual with Drivetrain > Controller Clutch = L1. Automatic, Controller Clutch Off or R1,
+//   passengers and on foot: nothing changes, exactly as without the addon.
+// - It follows Kerosene by itself: it reads Kerosene's own drivetrain.ini (trans_mode and ctrl_clutch, saved whenever you switch Manual /
 //   Automatic in Kerosene's menu or with Num /), so there's no key to press.
 // - It only tells the game "ignore these buttons this frame" (PAD::DISABLE_CONTROL_ACTION), every frame. Nothing is
 //   kept: the moment you get out, switch to Automatic or turn it off, every button works again. It never touches your
@@ -19,7 +21,7 @@
 
 #define ADDON_ID "io.github.cyclo.clutch-no-gun"
 #define ADDON_NAME "Clutch No Gun"
-#define ADDON_VERSION "1.0.0"
+#define ADDON_VERSION "1.0.1"
 KEROSENE_ADDON_MANIFEST(ADDON_ID, ADDON_NAME, ADDON_VERSION, 3);
 
 namespace {
@@ -27,7 +29,9 @@ const KeroseneApiV1* g_api = nullptr;
 HMODULE g_self = nullptr;
 char g_ini[MAX_PATH] = "";
 bool g_on = true;
-bool g_manual = false;      // Kerosene's Drivetrain: on and in Manual
+bool g_manual = false;      // Kerosene's Drivetrain: on, in Manual, controller clutch on L1
+int g_clutch = 0;           // ctrl_clutch: 0 off, 1 L1, 2 R1
+int g_mode = 1;
 bool g_iniFound = false;
 FILETIME g_iniTime = {};
 double g_sinceRead = 99.0;
@@ -82,7 +86,7 @@ void notify(const char* text) {
     if (KEROSENE_API_HAS(g_api, notify)) g_api->notify(g_api->context, text);
 }
 
-// Kerosene's drivetrain.ini: enabled=1 and trans_mode=0 is Manual. Read again only when the file changes.
+// Kerosene's drivetrain.ini: enabled=1, trans_mode=0 (Manual) and ctrl_clutch=1 (L1). Read again only when the file changes.
 void readMode() {
     WIN32_FILE_ATTRIBUTE_DATA fa{};
     if (!GetFileAttributesExA(g_ini, GetFileExInfoStandard, &fa)) {
@@ -96,15 +100,19 @@ void readMode() {
     if (!f) return;  // Kerosene is writing it: next time
     g_iniTime = fa.ftLastWriteTime;
     g_iniFound = true;
-    int enabled = 1, mode = 1;
+    int enabled = 1, mode = 1, clutch = 0;
     char line[256];
     while (fgets(line, sizeof line, f)) {
         if (!strncmp(line, "enabled=", 8)) enabled = atoi(line + 8);
         else if (!strncmp(line, "trans_mode=", 11)) mode = atoi(line + 11);
+        else if (!strncmp(line, "ctrl_clutch=", 12)) clutch = atoi(line + 12);
     }
     fclose(f);
-    g_manual = enabled != 0 && mode == 0;
-    log("Kerosene Drivetrain: %s, %s", enabled ? "on" : "off", mode == 0 ? "Manual" : "Automatic");
+    g_mode = enabled ? mode : 1;
+    g_clutch = clutch;
+    g_manual = enabled != 0 && mode == 0 && clutch == 1;
+    log("Kerosene Drivetrain: %s, %s, controller clutch %s", enabled ? "on" : "off", mode == 0 ? "Manual" : "Automatic",
+        clutch == 1 ? "L1" : clutch == 2 ? "R1" : "off");
 }
 
 bool driving() {
@@ -137,7 +145,8 @@ void KEROSENE_CALL onToggle(void*, int32_t v) {
 void KEROSENE_CALL statusText(void*, char* buf, uint32_t cap) {
     if (!g_on) snprintf(buf, cap, "Off");
     else if (!g_iniFound) snprintf(buf, cap, "Can't find Kerosene's drivetrain.ini");
-    else if (!g_manual) snprintf(buf, cap, "Waiting: Kerosene is in Automatic");
+    else if (g_mode != 0) snprintf(buf, cap, "Waiting: Kerosene is in Automatic");
+    else if (!g_manual) snprintf(buf, cap, "Waiting: Controller Clutch isn't L1");
     else if (g_blocking) snprintf(buf, cap, "Blocking the gun now");
     else snprintf(buf, cap, "Ready: blocks the gun when you drive");
 }
@@ -172,8 +181,8 @@ extern "C" KEROSENE_EXPORT int32_t KEROSENE_CALL kerosene_addon_init(const Keros
 
     const KeroMenu m = api->menu_create(c, "Clutch No Gun");
     KeroItem t = api->add_toggle(c, m, "Block the Gun in Manual",
-                                 "On: while you drive in Kerosene's Manual, the game can't pull out a gun, aim or open the "
-                                 "weapon wheel, so L1 is only the clutch. Automatic, passengers and on foot are untouched.",
+                                 "On: while you drive in Kerosene's Manual with the clutch on L1, the game can't pull out a gun, aim or open the "
+                                 "weapon wheel, so L1 is only the clutch. Automatic, clutch Off or R1, passengers and on foot are untouched.",
                                  g_on ? 1 : 0, onToggle, nullptr);
     if (t && KEROSENE_API_HAS(api, item_set_saved)) api->item_set_saved(c, t, 1);
     api->add_info(c, m, "Status", "What Clutch No Gun is doing right now.", statusText, nullptr);
