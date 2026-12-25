@@ -1,26 +1,60 @@
-# Clutch No Gun 1.0.1 (Kerosene addon)
+# Clutch No Gun
+![Clutch No Gun](banner.jpg)
 
-Stops the gun, aim and weapon wheel from coming out on L1 while you drive in Kerosene's **Manual** transmission with **Controller Clutch = L1**, so L1 only works the clutch.
+**Driving manual in GTA 6 with the clutch on L1, and your character keeps pulling out a gun? This fixes that.** L1 works the clutch and nothing else.
 
-**Heads up: you can't use your gun from the driver's seat while you're in Manual with the L1 clutch.** No drive-bys in that mode. In Automatic, with Controller Clutch Off or R1, as a passenger and on foot, your guns work normally, exactly as without the addon.
+An addon for the Kerosene mod menu.
 
-1.0.0 confirmed working in game by the author (PS5 DualSense over USB, GTA VI 1.0.2.1, Kerosene 0.14.0-alpha). 1.0.1 only adds the Controller Clutch = L1 check.
+> **The trade-off:** no drive-bys while you're driving in Manual with the clutch on L1. Everywhere else your guns work as normal.
 
-## Why it was needed
-With Drivetrain > Controller Clutch = L1 and Auto Clutch While Armed = Off, Kerosene hides L1 from the game's GameInput pad, but the gun still came out on L1 in this setup (DualSense read by the layer through SDL3, GameInput filter reporting 1 reading table hooked). This addon works around that from the game's side.
+## When it's active
+| Situation | Guns |
+|---|---|
+| Driving in **Manual**, Controller Clutch on **L1** | Blocked |
+| Driving in Automatic | Normal |
+| Controller Clutch Off or on R1 | Normal |
+| Passenger, or on foot | Normal |
 
-## What it does
-- Every frame, while the player is the **driver** and Kerosene's Drivetrain is **on, in Manual, with Controller Clutch = L1**, it calls `PAD::DISABLE_CONTROL_ACTION(0, hash, TRUE)` on the weapon side of the controls: `INPUT_VEH_AIM`, `INPUT_VEH_ATTACK`, `INPUT_VEH_TOGGLE_HOLSTER`, the vehicle weapon select inputs, `INPUT_AIM` / `INPUT_ATTACK`, the weapon wheel (`INPUT_OPEN_WHEEL_MENU`, `INPUT_SELECT_ITEM_WHEEL`, ...) and the quick-select / select-weapon inputs (list in the source; names from Kerosene's restricted.cpp).
-- The mode comes from Kerosene's own `mods\Kerosene\drivetrain.ini` (`enabled=1`, `trans_mode=0` and `ctrl_clutch=1`), read again when the file changes (checked twice a second).
-- Nothing is kept between frames: Automatic, clutch Off or R1, passengers and on foot are untouched, and weapons work again the moment you get out or switch. It doesn't touch weapons, inventory or `_DISABLE_WEAPON_SELECTION_FOR_PED`.
-- Steering, gas, brake, handbrake, camera and Kerosene's clutch/shift buttons are never disabled.
+It follows Kerosene's settings by itself, so there's no button to press.
 
-## Install / turn off
-- Download `ClutchNoGun-1.0.1.zip` from Releases and put `ClutchNoGun.asi` in `VODKA\mods` (next to `Kerosene.asi`) and start the game.
-- Kerosene menu: **Addons > Clutch No Gun > Block the Gun in Manual** (saved), with a Status line.
-- Or close the game and run `ClutchNoGun-OFF.bat` / `ClutchNoGun-ON.bat` from the VODKA folder.
+## What you need
+- GTA VI running through VODKA, story mode
+- [Kerosene](https://kerosene.gg), with its Drivetrain set to Manual. Tested with 0.14.0-alpha
 
-## Build
-`build.sh` with Zig's clang (`pip install ziglang`) and a Kerosene checkout (`KEROSENE=/path/to/Kerosene sh build.sh`). Addon API 1.3, id `io.github.cyclo.clutch-no-gun`. MIT.
+## Install
+1. Download **ClutchNoGun-1.0.1.zip** from [Releases](../../releases/latest) and unzip it.
+2. Put **ClutchNoGun.asi** in your mods folder, next to **Kerosene.asi**. Usually that is `%LOCALAPPDATA%\VODKA\mods` (press Windows + R and paste it in).
+3. Restart the game.
+
+You'll find it in the Kerosene menu under **Addons > Clutch No Gun**. To uninstall, close the game and delete **ClutchNoGun.asi**.
+
+## Turn it off for a while
+Switch off **Block the Gun in Manual** on its page in the menu. The page also shows what the addon is doing right now.
+
+Or close the game and use `ClutchNoGun-OFF.bat` and `ClutchNoGun-ON.bat` from the zip. Put them in the VODKA folder first, the one that has `mods` in it.
+
+## Tested
+1.0.0 was confirmed working in the game with a PS5 DualSense over USB, GTA VI 1.0.2.1 and Kerosene 0.14.0-alpha. 1.0.1 only adds the check that the clutch is on L1.
 
 Known: the weapon wheel may flash for a moment on the first press.
+
+<details>
+<summary><b>How it works</b></summary>
+
+- **Why it was needed:** with Controller Clutch = L1 and Auto Clutch While Armed = Off, Kerosene hides L1 from the game's gamepad input, but on this setup the gun still came out. This works around it from the game's side.
+- **What it does:** every frame, while you're the driver in that mode, it tells the game to ignore the aim, shoot, holster, weapon wheel and weapon select buttons (`PAD::DISABLE_CONTROL_ACTION`). The full list is in the source; the names come from Kerosene's `restricted.cpp`.
+- **How it knows the mode:** it reads `mods\Kerosene\drivetrain.ini` (`enabled`, `trans_mode`, `ctrl_clutch`) and checks for changes twice a second.
+- **What it leaves alone:** nothing is kept between frames, so your guns are back the moment you get out or switch. It never touches your weapons, steering, gas, brakes, camera or Kerosene's own clutch and shift buttons.
+
+</details>
+
+## Build it yourself
+`KEROSENE=/path/to/Kerosene sh build.sh` (uses Zig's compiler: `pip install ziglang`)
+
+## Credits
+- [Kerosene](https://github.com/ACDevkit/Kerosene) by ACDevkit and contributors, MIT
+- [ViceHook](https://github.com/0x000NULL/vicehook) by 0x000NULL, MIT
+
+My other addons: [Car Copy](https://github.com/shapowed/GTA-6-Car-Copy) and [Quick Teleport](https://github.com/shapowed/GTA-6-quick-teleport). Licence: [MIT](LICENSE).
+
+<sub>The picture is a photo from the game, not of the addon itself. It shows my [BMW M2 mod](https://github.com/shapowed/GTA-6-BMW-M2); car model by [Ddiaz Design](https://sketchfab.com/ddiaz-design), CC BY-NC-SA 4.0.</sub>
